@@ -1,4 +1,0 @@
-2026-12-12 18:36:44  YANIT: com.whatsapp (2 karakter)
-2026-12-12 18:36:48    bildirim: bulundu, yanit dugmesi: Cevapla
-2026-12-12 18:36:49    yanita basildi, odak: NotificationShade
-2026-12-12 18:36:54    sonuc: yazi kutusu bosaldi
