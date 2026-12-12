@@ -1,0 +1,20 @@
+# Kisisel ayarlar (kayitli PIN, telefonun IP adresi) - asla yuklenmemeli
+telefon_kontrol_ayar.json
+
+# Gunluk dosyalari
+telefon_kontrol_log.txt
+telefon_kontrol_log.txt.eski
+
+# Calisirken indirilen dosyalar
+ADBKeyboard.apk
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Sistem
+Thumbs.db
+desktop.ini
+.DS_Store
