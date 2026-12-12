@@ -1,0 +1,8 @@
+sounddevice>=0.4
+numpy>=1.21
+winrt-runtime; sys_platform == "win32"
+winrt-Windows.UI.Notifications.Management; sys_platform == "win32"
+winrt-Windows.UI.Notifications; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Foundation.Collections; sys_platform == "win32"
+winrt-Windows.ApplicationModel; sys_platform == "win32"
