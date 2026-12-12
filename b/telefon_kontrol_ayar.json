@@ -1,0 +1,11 @@
+{
+  "adb": "C:\\Users\\Medt\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.EXE",
+  "scrcpy": "C:\\Users\\Medt\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Genymobile.scrcpy_Microsoft.Winget.Source_8wekyb3d8bbwe\\scrcpy-win64-v5.0.1\\scrcpy.exe",
+  "kurulum_tamam": true,
+  "baloncuk": true,
+  "son_adres": "192.168.1.182:44317",
+  "adbkeyboard_soruldu": true,
+  "pin": "AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAAXrbGK5H220KCLblCT83n6AAAAAACAAAAAAAQZgAAAAEAACAAAADXQSJmJzlpIKMGbzAh7tlQOE2fbzfBsBZy4zDjw5ZtCAAAAAAOgAAAAAIAACAAAAAdgqw4QayMo3DIV/OIX1Jgz1P4brVEmlBojZhfvKQyWRAAAAB1ihe+KKQ4Hr81DVcZc1KqQAAAAEvaLOWBR9PA4kMuEQ6yraT5Jc5ABgiORcp3QtCwBsdtduvfMDbwmCD5TzjnArvXaOCvAJoxPyxiyM6JRgQz5Wo=",
+  "panel_gen": 482,
+  "panel_yuk": 301
+}
