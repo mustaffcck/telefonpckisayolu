@@ -2361,16 +2361,60 @@ def kurulum_gerekli():
     if tur == "iphone":
         return False
     return not program_bul("adb") or not otomatik_baglan(Adb())
+def arayuzu_ayri_baslat():
+    if sys.platform != "win32":
+        return False
+    pencereli = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(pencereli):
+        return False
+    try:
+        subprocess.Popen([pencereli, os.path.abspath(__file__), "--arayuz"], cwd=os.path.dirname(os.path.abspath(__file__)),
+                         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
+        return True
+    except OSError:
+        return False
+def uygulama_ikonu(kok):
+    boyut = 32
+    resim = tk.PhotoImage(master=kok, width=boyut, height=boyut)
+    satirlar = []
+    for y in range(boyut):
+        satir = []
+        for x in range(boyut):
+            govde = 7 <= x <= 24 and 1 <= y <= 30
+            kose = (x in (7, 24)) and (y in (1, 30))
+            ekran = 9 <= x <= 22 and 4 <= y <= 24
+            tus = 14 <= x <= 17 and 27 <= y <= 28
+            if not govde or kose:
+                satir.append("#000001")
+            elif ekran:
+                satir.append("#2ecc71" if 7 <= y <= 9 and 11 <= x <= 20 else "#1e2a38")
+            elif tus:
+                satir.append("#9aa5b1")
+            else:
+                satir.append("#3d8bfd")
+        satirlar.append("{" + " ".join(satir) + "}")
+    resim.put(" ".join(satirlar))
+    for y in range(boyut):
+        for x in range(boyut):
+            if resim.get(x, y) == (0, 0, 1):
+                resim.transparency_set(x, y, True)
+    return resim
 def main():
     terminal_var = sys.stdin is not None and sys.stdin.isatty()
     zorla = "--kurulum" in sys.argv
-    if terminal_var:
+    if "--arayuz" in sys.argv:
+        terminal_var = False
+    elif terminal_var:
         try:
             if not hazirla(zorla):
                 input("Çıkmak için Enter...")
                 return
         except (KeyboardInterrupt, EOFError):
             print("\nİptal edildi.")
+            return
+        if arayuzu_ayri_baslat():
+            print("Program açıldı; bu pencere kapanıyor.")
+            time.sleep(1)
             return
     elif kurulum_gerekli():
         if sys.platform == "win32":
@@ -2381,10 +2425,16 @@ def main():
     if sys.platform == "win32":
         try:
             import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TelefonKontrolMerkezi")
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
     kok = tk.Tk()
+    try:
+        kok._ikon = uygulama_ikonu(kok)
+        kok.iconphoto(True, kok._ikon)
+    except tk.TclError:
+        pass
     Uygulama(kok)
     kok.mainloop()
 if __name__ == "__main__":
