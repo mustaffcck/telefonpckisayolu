@@ -25,8 +25,10 @@ Android telefonunuzu (ve iPhone bildirimlerinizi) bilgisayardan yönetin: bildir
 
 1. Depoyu indirin:
    ```
-   git clone https://github.com/KULLANICI_ADI/telefon-kontrol-merkezi.git
+   git clone https://github.com/mustaffcck/telefonpckisayolu.git
+   cd telefonpckisayolu\pctelefonkisayolu
    ```
+   Ya da GitHub'da **Code > Download ZIP** ile indirip `pctelefonkisayolu` klasörünü açın.
 2. **`baslat.bat`** dosyasına çift tıklayın.
 3. İlk açılışta terminal:
    - Eksik dosyaları (adb, scrcpy) kontrol eder ve kurulmasını sorar.
