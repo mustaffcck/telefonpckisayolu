@@ -1218,6 +1218,48 @@ class Adb:
             finally:
                 self._perdeyi_kapat()
         return self._kilit_acik(is_)
+    TEMIZLE_KELIMELERI = ["tumunu temizle", "hepsini temizle", "tumunu sil", "temizle", "clear all", "dismiss all"]
+    TEMIZLE_KIMLIKLERI = ("clear_all", "dismiss_text", "dismiss_all", "clear_all_button", "btn_clear_all")
+    def _temizle_dugmesi(self, dugumler):
+        for d in dugumler:
+            kimlik = (d.get("kimlik") or "").split("/")[-1].lower()
+            if any(k in kimlik for k in self.TEMIZLE_KIMLIKLERI):
+                return d
+        return self._dugme_bul(dugumler, self.TEMIZLE_KELIMELERI)
+    def tumunu_temizle(self, bildirimler):
+        def is_():
+            try:
+                dugumler = self.ui_dugumleri(self.PERDE_AC)
+                if not dugumler:
+                    return False, "Telefon ekranı okunamadı."
+                genislik = max(d["kutu"][2] for d in dugumler)
+                yukseklik = max(d["kutu"][3] for d in dugumler)
+                dugme = self._temizle_dugmesi(dugumler)
+                for _ in range(3):
+                    if dugme:
+                        break
+                    dugumler = self.ui_dugumleri(f"input swipe {genislik // 2} {int(yukseklik * 0.85)} {genislik // 2}"
+                                                 f" {int(yukseklik * 0.3)} 250; sleep 0.4")
+                    dugme = self._temizle_dugmesi(dugumler)
+                if dugme:
+                    self.sh(f"input tap {int(dugme['x'])} {int(dugme['y'])}; sleep 0.5")
+                    gunluk("TUMUNU SIL: temizle dugmesi")
+                    return True, "Tüm bildirimler silindi."
+                silinen = 0
+                for b in bildirimler:
+                    hedef = self._bildirimi_bul(dugumler, b)
+                    if not hedef:
+                        continue
+                    dugumler = self.ui_dugumleri(f"input swipe {int(genislik * 0.25)} {int(hedef['y'])}"
+                                                 f" {int(genislik * 0.98)} {int(hedef['y'])} 200; sleep 0.4")
+                    silinen += 1
+                gunluk(f"TUMUNU SIL: tek tek {silinen}/{len(bildirimler)}")
+                if not silinen:
+                    return False, "Telefonda silinecek bildirim bulunamadı."
+                return True, f"{silinen} bildirim silindi."
+            finally:
+                self._perdeyi_kapat()
+        return self._kilit_acik(is_)
     def aramayi_cevapla(self):
         with self.islem_kilidi:
             c = self.sh("input keyevent KEYCODE_HEADSETHOOK; sleep 1;"
@@ -1547,6 +1589,11 @@ class Baloncuk:
             tk.Button(bas, text=metin, command=komut, relief="flat", bg=self.ARKA, fg=self.YAZI,
                       activebackground=self.KART, activeforeground="white", bd=0,
                       font=("Segoe UI Emoji", 10), cursor="hand2").pack(side="right", padx=2)
+        self.tumu_dugme = tk.Button(bas, text="🗑 Tümünü sil", command=self._tumunu_sil, relief="flat", bg=self.KART,
+                                    fg=self.YAZI, activebackground="#c5221f", activeforeground="white", bd=0,
+                                    padx=8, font=("Segoe UI Emoji", 9), cursor="hand2")
+        self.tumu_dugme.pack(side="right", padx=(2, 8))
+        self._tumu_onay = None
         govde = tk.Frame(p, background=self.ARKA)
         govde.pack(fill="both", expand=True)
         self.panel_tuval = tk.Canvas(govde, background=self.ARKA, highlightthickness=0, width=self.panel_gen - 18)
@@ -1625,6 +1672,7 @@ class Baloncuk:
         liste = [b for b in sorted(self.uyg.bildirimler.values(), key=lambda b: b["when"], reverse=True)
                  if not b["flags"] & (FLAG_ONGOING | FLAG_FOREGROUND)
                  and not (self.arama[0] and arama_bildirimi_mi(b))]
+        self._gorunen = [b for b in liste if b["key"] not in self.siliniyor]
         cihaz = self.uyg.adb.seri or self.uyg.ios
         self.panel_baslik.configure(
             text=f"📱 {len(liste)} bildirim" if cihaz else "📱 Telefon bağlı değil")
@@ -1717,6 +1765,27 @@ class Baloncuk:
             self._dugme(satir, "➤", gonder, "#1a73e8").pack(side="left", padx=(4, 0))
             if anahtar in self.yanit_acik:
                 giris.focus_set()
+    def _tumunu_sil(self):
+        liste = list(getattr(self, "_gorunen", []))
+        if not liste:
+            return
+        if self._tumu_onay is None:
+            self.tumu_dugme.configure(text=f"Emin misin? ({len(liste)})", bg="#c5221f", fg="white")
+            self._tumu_onay = self.kok.after(3000, self._tumu_onay_sifirla)
+            return
+        self.kok.after_cancel(self._tumu_onay)
+        self._tumu_onay_sifirla()
+        simdi = time.time()
+        for b in liste:
+            self.siliniyor[b["key"]] = simdi
+        self.uyg.tumunu_sil(liste)
+        self.yenile()
+    def _tumu_onay_sifirla(self):
+        self._tumu_onay = None
+        try:
+            self.tumu_dugme.configure(text="🗑 Tümünü sil", bg=self.KART, fg=self.YAZI)
+        except tk.TclError:
+            pass
     def _sil(self, b):
         self.siliniyor[b["key"]] = time.time()
         self.uyg._secili_islem("kapat", b)
@@ -2051,6 +2120,20 @@ class Uygulama:
                            command=lambda e=etiket, bb=b: self._arka(
                                lambda: self.adb.bildirim_dugmesine_bas(bb, e))).pack(side="left", padx=(0, 4))
         self.ayrinti_yazi.configure(state="disabled")
+    def tumunu_sil(self, liste):
+        android = [b for b in liste if not b.get("ios")]
+        ios = [b for b in liste if b.get("ios")]
+        def is_():
+            for b in ios:
+                try:
+                    self.ios.sil(b["ios_id"])
+                except Exception:
+                    pass
+            if android and self.adb.seri:
+                return self.adb.tumunu_temizle(android)
+            return True, f"{len(ios)} bildirim silindi."
+        self._bilgi("Bildirimler siliniyor...")
+        self._arka(is_)
     def _secili_islem(self, islem, b=None, metin=None):
         b = b or self._secili_bildirim()
         if not b:
