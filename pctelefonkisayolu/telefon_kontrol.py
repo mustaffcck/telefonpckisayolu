@@ -112,7 +112,42 @@ def mdns_adresleri(adb_yolu, tur):
     except Exception:
         return []
     return re.findall(re.escape(tur) + r"\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)", cikti)
-def otomatik_baglan(adb, ayar=None):
+def acik_portlar(ip, bas=30000, son=50000):
+    async def dene(port, sinir, acik):
+        async with sinir:
+            try:
+                _, yazici = await asyncio.wait_for(asyncio.open_connection(ip, port), 0.4)
+                acik.append(port)
+                yazici.close()
+            except Exception:
+                pass
+    async def tara():
+        sinir, acik = asyncio.Semaphore(800), []
+        await asyncio.gather(*(dene(port, sinir, acik) for port in range(bas, son + 1)))
+        return sorted(acik)
+    try:
+        return asyncio.run(tara())
+    except Exception:
+        return []
+def port_tarayarak_baglan(adb, ip, ayar, haric=()):
+    for port in acik_portlar(ip):
+        adres = f"{ip}:{port}"
+        if adres in haric:
+            continue
+        try:
+            cikti = adb.calistir(["connect", adres], 8, seri_kullan=False)
+        except RuntimeError:
+            continue
+        if "connected to" in cikti and "failed" not in cikti and adb.cihazlar():
+            ayar["son_adres"] = adres
+            ayar_yaz(ayar)
+            return True
+        try:
+            adb.calistir(["disconnect", adres], 5, seri_kullan=False)
+        except RuntimeError:
+            pass
+    return False
+def otomatik_baglan(adb, ayar=None, tara=False):
     try:
         if adb.cihazlar():
             return True
@@ -129,6 +164,12 @@ def otomatik_baglan(adb, ayar=None):
                 ayar["son_adres"] = adres
                 ayar_yaz(ayar)
                 return True
+            try:
+                adb.calistir(["disconnect", adres], 5, seri_kullan=False)
+            except RuntimeError:
+                pass
+        if tara and ayar.get("son_adres"):
+            return port_tarayarak_baglan(adb, ayar["son_adres"].split(":")[0], ayar)
     except RuntimeError:
         pass
     return False
@@ -344,9 +385,9 @@ class Sihirbaz:
     def telefon_bagla(self, a):
         while True:
             if self.sor("Telefon bilgisayara bağlı mı?", False):
-                if self.baglanti_bekle(a, 15):
+                if self.baglanti_bekle(a, 15) or self.taraniyor(a):
                     return True
-                self.uyari("Telefon görünmüyor.")
+                self.uyari("Telefon görünmüyor. Kablosuz hata ayıklama açık mı?")
             yontem = self.sec("Nasıl bağlamak istersiniz?", ["USB", "Wi-Fi", "Telefonsuz devam"])
             if yontem == 3:
                 return False
@@ -357,8 +398,17 @@ class Sihirbaz:
                 return True
             if not self.sor("Tekrar denensin mi?"):
                 return False
+    def taraniyor(self, a, ip=None, haric=()):
+        ip = ip or (self.ayar.get("son_adres") or "").split(":")[0]
+        if not ip:
+            return False
+        print(f"  {self.CAMGOBEGI}Telefon aranıyor ({ip})...{self.SIFIR}", end="", flush=True)
+        sonuc = port_tarayarak_baglan(a, ip, self.ayar, haric)
+        print("\r" + " " * 60 + "\r", end="")
+        return sonuc
     def baglanti_bekle(self, a, sure):
         bitis, son = time.time() + sure, ""
+        print(f"\r  Telefon bekleniyor... ({sure} sn)   ", end="", flush=True)
         try:
             while time.time() < bitis:
                 durum = cihaz_durumu(a.adb)
@@ -393,7 +443,8 @@ class Sihirbaz:
         self.adim("Telefon ve bilgisayar aynı Wi-Fi'da olmalı.")
         self.adim("Geliştirici seçenekleri > 'Kablosuz hata ayıklama'yı açın ve yazısına dokunun.")
         self.bekle()
-        if otomatik_baglan(a, self.ayar):
+        if otomatik_baglan(a, self.ayar) or self.taraniyor(a):
+            self.iyi("Bağlandı")
             return True
         self.adim("'Eşleme kodu ile cihazı eşle'ye dokunun.")
         self.bekle()
@@ -416,13 +467,21 @@ class Sihirbaz:
         if "Successfully" not in c:
             self.hata("Eşleştirilemedi (kodun süresi dolmuş olabilir).")
             return False
-        for _ in range(5):
+        self.iyi("Eşleştirildi")
+        for _ in range(4):
             if otomatik_baglan(a, self.ayar):
                 return True
             time.sleep(1.5)
-        adres = self.adres_sor("Kablosuz hata ayıklama ekranındaki IP adresi ve bağlantı noktası")
+        ip = adres.split(":")[0]
+        if self.taraniyor(a, ip, haric={adres}):
+            return True
+        self.adim("Eşleme penceresini kapatın; Kablosuz hata ayıklama ekranının üstündeki")
+        self.adim("'IP adresi ve bağlantı noktası' satırındaki numarayı yazın (yalnızca port da olur).")
+        adres = self.gir(f"{ip} için bağlantı noktası")
         if not adres:
             return False
+        if adres.isdigit():
+            adres = f"{ip}:{adres}"
         self.calistir([a.adb, "connect", adres], 30)
         if a.cihazlar():
             self.ayar["son_adres"] = adres
@@ -634,7 +693,7 @@ def hazirla(zorla=False):
     if not android:
         return True
     a = Adb(program_bul("adb"))
-    if not otomatik_baglan(a, s.ayar):
+    if not otomatik_baglan(a, s.ayar) and not s.taraniyor(a):
         s.uyari("Telefon bağlı değil.")
         if not s.telefon_bagla(a):
             s.uyari("Telefonsuz açılıyor.")
